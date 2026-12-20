@@ -8,6 +8,7 @@ from onyx.configs.app_configs import (
     AUTO_LLM_CONFIG_URL,
     DISABLE_TELEMETRY,
     DISABLE_VECTOR_DB,
+    ENTERPRISE_EDITION_ENABLED,
     SCHEDULED_EVAL_DATASET_NAMES,
     TABULAR_RECHUNK_ENABLED,
 )
@@ -23,7 +24,7 @@ from onyx.document_index.opensearch.constants import (
 )
 from onyx.microvm.configs import SANDBOX_FC_NODE_DEMAND_ENABLED
 from onyx.utils.fleet_telemetry import COLLECTION_INTERVAL_SECONDS
-from onyx.utils.variable_functionality import is_ee_available
+from onyx.utils.variable_functionality import _LICENSE_ENFORCEMENT_ENABLED
 from shared_configs.configs import AUTO_LLM_UPDATE_INTERVAL_SECONDS, MULTI_TENANT
 
 # choosing 15 minutes because it roughly gives us enough time to process many tasks
@@ -339,9 +340,9 @@ beat_task_templates: list[dict] = [
     },
 ]
 
-# These tasks live in the Enterprise Edition code, so only a build that ships it
-# can run them.
-if is_ee_available():
+# Mirror set_is_ee_based_on_env_variable(): EE features are active when either
+# ENABLE_PAID_ENTERPRISE_EDITION_FEATURES or LICENSE_ENFORCEMENT_ENABLED is set.
+if ENTERPRISE_EDITION_ENABLED or _LICENSE_ENFORCEMENT_ENABLED:
     beat_task_templates.extend(
         [
             {

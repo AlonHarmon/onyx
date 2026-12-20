@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { SERVER_SIDE_ONLY__AUTH_COOKIE_NAME } from "@/lib/constants";
+import {
+  SERVER_SIDE_ONLY__PAID_ENTERPRISE_FEATURES_ENABLED,
+  SERVER_SIDE_ONLY__AUTH_COOKIE_NAME,
+} from "@/lib/constants";
 import {
   isAuthPath,
   loginPath,
@@ -164,11 +167,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (EE_ROUTES.some((route) => pathname.startsWith(route))) {
-    const newUrl = new URL(`/ee${pathname}`, request.url);
-    return withSecurityHeaders(
-      NextResponse.rewrite(newUrl, { request: { headers: requestHeaders } })
-    );
+  // Enterprise Edition: Rewrite EE-specific routes to /ee prefix
+  if (SERVER_SIDE_ONLY__PAID_ENTERPRISE_FEATURES_ENABLED) {
+    if (EE_ROUTES.some((route) => pathname.startsWith(route))) {
+      const newUrl = new URL(`/ee${pathname}`, request.url);
+      return withSecurityHeaders(
+        NextResponse.rewrite(newUrl, { request: { headers: requestHeaders } })
+      );
+    }
   }
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });

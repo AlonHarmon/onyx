@@ -21,12 +21,12 @@ from onyx.server.metrics.prometheus_setup import (
     expose_prometheus_metrics,
 )
 from onyx.utils.encryption import validate_encryption_configuration
-from onyx.utils.variable_functionality import set_is_ee_if_available
+from onyx.utils.variable_functionality import set_is_ee_based_on_env_variable
 from onyx.webhook_server.routes import build_webhook_router
 
 
 def create_webhook_app() -> FastAPI:
-    set_is_ee_if_available()
+    set_is_ee_based_on_env_variable()
     validate_encryption_configuration()
 
     app = FastAPI(

@@ -307,6 +307,7 @@ class TestDowngradeToCommunity:
         return_value=_license_metadata(ApplicationStatus.GATED_ACCESS),
     )
     @patch("ee.onyx.server.license.api.MULTI_TENANT", False)
+    @patch("ee.onyx.server.license.api.LICENSE_ENFORCEMENT_ENABLED", True)
     def test_the_license_goes_last(
         self, _mock_get_metadata: MagicMock, downgrade_steps: MagicMock
     ) -> None:
@@ -346,6 +347,7 @@ class TestDowngradeToCommunity:
             ApplicationStatus.GRACE_PERIOD,
         ],
     )
+    @patch("ee.onyx.server.license.api.LICENSE_ENFORCEMENT_ENABLED", True)
     @patch("ee.onyx.server.license.api.get_license_metadata")
     @patch("ee.onyx.server.license.api.MULTI_TENANT", False)
     def test_a_license_before_lockout_is_refused_untouched(
@@ -365,6 +367,8 @@ class TestDowngradeToCommunity:
 
     @patch("ee.onyx.server.settings.api.has_perm_synced_cc_pairs", return_value=True)
     @patch("ee.onyx.server.settings.api.get_session_with_current_tenant")
+    @patch("ee.onyx.server.settings.api.ENTERPRISE_EDITION_ENABLED", True)
+    @patch("ee.onyx.server.license.api.LICENSE_ENFORCEMENT_ENABLED", True)
     @patch("ee.onyx.server.license.api.get_license_metadata", return_value=None)
     @patch("ee.onyx.server.license.api.MULTI_TENANT", False)
     def test_no_license_with_perm_synced_data_downgrades(
@@ -382,6 +386,7 @@ class TestDowngradeToCommunity:
 
     @patch("ee.onyx.server.settings.api.has_perm_synced_cc_pairs", return_value=False)
     @patch("ee.onyx.server.settings.api.get_session_with_current_tenant")
+    @patch("ee.onyx.server.license.api.LICENSE_ENFORCEMENT_ENABLED", True)
     @patch("ee.onyx.server.license.api.get_license_metadata", return_value=None)
     @patch("ee.onyx.server.license.api.MULTI_TENANT", False)
     def test_no_license_without_perm_synced_data_is_refused(
@@ -395,6 +400,17 @@ class TestDowngradeToCommunity:
             downgrade_to_community(user=MagicMock(), db_session=MagicMock())
 
         assert exc_info.value.error_code == OnyxErrorCode.CONFLICT
+
+    @patch("ee.onyx.server.license.api.MULTI_TENANT", False)
+    @patch("ee.onyx.server.license.api.LICENSE_ENFORCEMENT_ENABLED", False)
+    def test_enforcement_off_is_rejected_untouched(
+        self, downgrade_steps: MagicMock
+    ) -> None:
+        """With enforcement off the tier stays Enterprise whatever the license,
+        so a downgrade would only make the connectors public."""
+        with pytest.raises(OnyxError):
+            downgrade_to_community(user=MagicMock(), db_session=MagicMock())
+
         assert not downgrade_steps.mock_calls
 
 

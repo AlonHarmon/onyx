@@ -74,7 +74,7 @@ from onyx.server.features.sandbox.models import (
     HarnessSandboxRef,
 )
 from onyx.utils.encryption import validate_encryption_configuration
-from onyx.utils.variable_functionality import set_is_ee_if_available
+from onyx.utils.variable_functionality import set_is_ee_based_on_env_variable
 from shared_configs.configs import MULTI_TENANT, POSTGRES_DEFAULT_SCHEMA
 from shared_configs.contextvars import CURRENT_TENANT_ID_CONTEXTVAR
 
@@ -478,7 +478,7 @@ def main(argv: list[str]) -> int:
         logging.disable(logging.INFO)
     # Before any secret is read or written: the sandbox daemon key is sealed
     # with the edition's encryption, as in the api-server.
-    set_is_ee_if_available()
+    set_is_ee_based_on_env_variable()
     validate_encryption_configuration()
     tenant_id = resolve_tenant(args.tenant_id)
     CURRENT_TENANT_ID_CONTEXTVAR.set(tenant_id)

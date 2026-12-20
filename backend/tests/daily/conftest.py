@@ -1,26 +1,43 @@
-from collections.abc import AsyncGenerator, Generator
-from contextlib import asynccontextmanager
-from unittest.mock import MagicMock, patch
+import os
 
-import pytest
-from dotenv import load_dotenv
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
+# Daily tests run without a live backend; EE code paths that depend on
+# Redis/OpenSearch/etc are not available, so disable enforcement before any
+# module-level imports below pull in EE versioned implementations.
+os.environ["LICENSE_ENFORCEMENT_ENABLED"] = "false"
 
-from onyx.auth.users import current_user
-from onyx.db.engine.sql_engine import get_session
-from onyx.db.enums import Permission
-from onyx.main import get_application
-from onyx.utils.logger import setup_logger
-from onyx.utils.variable_functionality import (
+from collections.abc import (  # noqa: E402
+    AsyncGenerator,
+    Generator,
+)
+from contextlib import asynccontextmanager  # noqa: E402
+from unittest.mock import (  # noqa: E402
+    MagicMock,
+    patch,
+)
+
+import pytest  # noqa: E402
+from dotenv import load_dotenv  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from onyx.auth.users import current_user  # noqa: E402
+from onyx.db.engine.sql_engine import get_session  # noqa: E402
+from onyx.db.enums import Permission  # noqa: E402
+from onyx.main import get_application  # noqa: E402
+from onyx.utils.logger import setup_logger  # noqa: E402
+from onyx.utils.variable_functionality import (  # noqa: E402
     fetch_versioned_implementation,
     global_version,
 )
-from tests.utils.pytest_secrets import (
+
+# Opt into the shared @pytest.mark.secrets / test_secrets infrastructure.
+from tests.utils.pytest_secrets import (  # noqa: E402
     pytest_collection_modifyitems as pytest_collection_modifyitems,
 )
-from tests.utils.pytest_secrets import pytest_configure as pytest_configure
-from tests.utils.pytest_secrets import test_secrets as test_secrets
+from tests.utils.pytest_secrets import (  # noqa: E402
+    pytest_configure as pytest_configure,
+)
+from tests.utils.pytest_secrets import test_secrets as test_secrets  # noqa: E402
 
 logger = setup_logger()
 

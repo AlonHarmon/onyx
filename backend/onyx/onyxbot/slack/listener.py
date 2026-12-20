@@ -96,7 +96,7 @@ from onyx.utils.fleet_telemetry import start_telemetry
 from onyx.utils.logger import setup_logger
 from onyx.utils.variable_functionality import (
     fetch_ee_implementation_or_noop,
-    set_is_ee_if_available,
+    set_is_ee_based_on_env_variable,
 )
 from shared_configs.configs import (
     DISALLOWED_SLACK_BOT_TENANT_LIST,
@@ -1403,7 +1403,7 @@ if __name__ == "__main__":
 
     # Before the handler: it starts threads that take tenant locks, and a failed
     # check must not leave those locks held.
-    set_is_ee_if_available()
+    set_is_ee_based_on_env_variable()
     validate_encryption_configuration()
 
     logger.info("Starting SlackbotHandler")

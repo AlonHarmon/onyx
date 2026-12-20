@@ -93,6 +93,7 @@ def get_application() -> FastAPI:
         application.add_middleware(tenant_id_middleware, logger=logger)
     else:
         # License enforcement middleware for self-hosted deployments only
+        # Checks LICENSE_ENFORCEMENT_ENABLED at runtime (can be toggled without restart)
         # MT deployments use control plane gating via is_tenant_gated() instead
         application.add_middleware(license_enforcement_middleware, logger=logger)
 

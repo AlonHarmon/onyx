@@ -67,7 +67,7 @@ from onyx.sandbox_proxy.usable_integrations import UsableIntegrations
 from onyx.tracing.setup import setup_tracing, shutdown_tracing
 from onyx.utils.encryption import validate_encryption_configuration
 from onyx.utils.logger import setup_logger
-from onyx.utils.variable_functionality import set_is_ee_if_available
+from onyx.utils.variable_functionality import set_is_ee_based_on_env_variable
 
 _DB_POOL_SIZE = 4
 _DB_MAX_OVERFLOW = 4
@@ -324,7 +324,7 @@ def build_relay_tls_listener() -> RelayTLSListener | None:
 def main() -> int:
     destination_policy = _build_destination_policy()
     relay_tls = build_relay_tls_listener()
-    set_is_ee_if_available()
+    set_is_ee_based_on_env_variable()
     validate_encryption_configuration()
 
     logger.info(

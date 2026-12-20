@@ -1018,6 +1018,8 @@ jobs:
             -e USAGE_LIMIT_CONNECTORS_PLAYGROUND=1 \
             -e USAGE_LIMIT_CUSTOM_APIS_PLAYGROUND=1 \
             -e USAGE_LIMIT_STORAGE_MB_PLAYGROUND=1 \
+            -e ENABLE_PAID_ENTERPRISE_EDITION_FEATURES=true \
+            -e LICENSE_ENFORCEMENT_ENABLED=false \
             ${DEVCONTAINER_IMAGE} \
             uv run --no-sync pytest -v --tb=short -rs \
               tests/integration/multitenant_tests \
