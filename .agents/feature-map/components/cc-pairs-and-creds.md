@@ -265,8 +265,8 @@ status page reads the same builders across every pair the caller can read
     AES-CBC format). Both conditions are in
     [[editions-and-gating]]. The column type name `EncryptedJson` does not mean
     the bytes are encrypted. A change to
-    `utils/variable_functionality.py:set_is_ee_if_available`, to
-    `utils/variable_functionality.py:is_ee_available`, or to the `ee` copy in `backend/Dockerfile` changes
+    `utils/variable_functionality.py:set_is_ee_based_on_env_variable`, to
+    `ENTERPRISE_EDITION_ENABLED`, `LICENSE_ENFORCEMENT_ENABLED`, or to the `ee` copy in `backend/Dockerfile` changes
     storage for every deployment.
 11. `encrypted-state-outside-tables-needs-rotation` **Ciphertext stored outside
     an encrypted column is invisible to key rotation unless it is added to

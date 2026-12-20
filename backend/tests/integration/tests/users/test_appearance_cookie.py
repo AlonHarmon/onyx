@@ -149,7 +149,7 @@ def test_appearance_save_reaches_me_and_cookie(
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="Theme settings are an enterprise feature",
 )
 def test_theme_colors_reach_me_and_cookie(

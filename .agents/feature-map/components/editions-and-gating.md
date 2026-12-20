@@ -1,8 +1,9 @@
 # Editions and Gating
 
-> How a call reaches Community (CE) or Enterprise (EE) code, and how a paid
-> feature is locked below its tier. Every standard image loads the EE code, so the
-> license decides what is unlocked, not the build.
+> How a call reaches Community (CE) or Enterprise (EE) code, how a paid feature
+> is locked below its tier, and which environment variables select the edition.
+> Every standard image contains EE code; license enforcement loads it by default,
+> while the legacy flag can load it without a license.
 
 **Verified against:** `73e0ae3c31` (2026-10-28)
 **Edition:** CE dispatcher, tier order and feature-flag interface. EE
@@ -15,8 +16,8 @@ implementations, the tier gate middleware and the PostHog flag provider.
 **Interface.**
 - Dispatch: `backend/onyx/utils/variable_functionality.py`, with
   `fetch_versioned_implementation`, `fetch_versioned_implementation_with_fallback`,
-  `fetch_ee_implementation_or_noop`, and `set_is_ee_if_available` for process
-  entry points.
+  `fetch_ee_implementation_or_noop`, and `set_is_ee_based_on_env_variable` for
+  process entry points.
 - Tier checks: `backend/onyx/server/settings/tier_order.py:tier_at_least` and
   `get_current_tier`, and the route map
   `backend/ee/onyx/configs/license_enforcement_config.py:PATH_PREFIX_MIN_TIER`. A
@@ -74,8 +75,10 @@ Its neighbours own:
 ```
 process entry point (onyx.main, each celery versioned_apps/*.py, alembic env,
 slack listener, discord client, mcp server, sandbox proxy, some scripts)
-  -> set_is_ee_if_available()          global_version.set_ee() if is_ee_available()
-                                       is_ee_available: find_spec("ee.onyx") has an origin
+  -> set_is_ee_based_on_env_variable()
+       global_version.set_ee() if ENTERPRISE_EDITION_ENABLED or _LICENSE_ENFORCEMENT_ENABLED
+       ENTERPRISE_EDITION_ENABLED: ENABLE_PAID_ENTERPRISE_EDITION_FEATURES=true
+       _LICENSE_ENFORCEMENT_ENABLED: LICENSE_ENFORCEMENT_ENABLED=true (default)
 later, at a call site
   -> fetch_versioned_implementation(module, attr)     lru_cache
        EE: import "ee." + module; on a missing ee.onyx module, fall back to CE
@@ -83,11 +86,13 @@ later, at a call site
 ```
 
 `global_version` is a plain object in each process, so each process decides once.
-Two processes built from different images can disagree. No env var selects the
-edition: `is_ee_available` reads the build, not the environment.
-The MIT-only `onyx-foss` mirror is built by `backend/scripts/make_foss_repo.sh`,
-which removes `backend/ee` and leaves an empty package. It is the only build that
-runs the CE implementations.
+Two processes with different environments can disagree. EE loads when
+`ENABLE_PAID_ENTERPRISE_EDITION_FEATURES=true`, or when
+`LICENSE_ENFORCEMENT_ENABLED` is true, which is the default. With
+`LICENSE_ENFORCEMENT_ENABLED=false` and the legacy flag unset, the process runs
+CE code even though `backend/ee` is present. The MIT-only `onyx-foss` mirror is
+built by `backend/scripts/make_foss_repo.sh`, which removes `backend/ee` and
+leaves an empty package. It always runs the CE implementations.
 
 **Three dispatch helpers.** Pick one on purpose.
 
@@ -157,13 +162,15 @@ to the no-op when no PostHog client is configured.
 2. `loaded-ee-not-unlocked` **Loaded EE code is not an unlocked feature.** Gate a
    paid feature on `backend/onyx/server/settings/tier_order.py:tier_at_least`,
    never on `global_version.is_ee_version()`. The latter is true on every
-   standard deployment, licensed or not. Scheduled EE tasks follow the build too:
+   standard deployment by default (`LICENSE_ENFORCEMENT_ENABLED=true`), licensed
+   or not. Scheduled EE tasks follow activation too:
    `backend/onyx/background/celery/tasks/beat_schedule.py` adds the permission
-   sync tasks when `is_ee_available()` is true, whatever the license.
+   sync tasks when `ENTERPRISE_EDITION_ENABLED` or
+   `_LICENSE_ENFORCEMENT_ENABLED` is true, whatever the license.
 3. `entry-point-sets-edition` **Every process entry point must call
-   `set_is_ee_if_available()` before its first versioned lookup.**
-   (`backend/onyx/utils/variable_functionality.py:set_is_ee_if_available`) A
-   process that skips it resolves every symbol to CE: secrets stay unencrypted
+   `set_is_ee_based_on_env_variable()` before its first versioned lookup.**
+   (`backend/onyx/utils/variable_functionality.py:set_is_ee_based_on_env_variable`)
+   A process that skips it resolves every symbol to CE: secrets stay unencrypted
    and EE checks become no-ops. `fetch_versioned_implementation` caches its answer, so a lookup
    at import time, before the flag is set, keeps the CE answer for the life of
    the process. Look up versioned symbols at call time.
@@ -296,11 +303,11 @@ to the no-op when no PostHog client is configured.
   `get_default_feature_flag_provider()` at request time, and decide what
   self-hosted gets ([[#flags-off-self-hosted]]). List the flags with
   `git grep -n "feature_enabled_for_user_tenant\|feature_variant_for_tenant" backend`.
-- `add-entry-point` **Add a process entry point.** Call `set_is_ee_if_available()` at module level
+- `add-entry-point` **Add a process entry point.** Call `set_is_ee_based_on_env_variable()` at module level
   before the first versioned lookup, as
-  `backend/onyx/background/celery/versioned_apps/primary.py` does. List the entry points with `git grep -n "set_is_ee_if_available()" backend`.
+  `backend/onyx/background/celery/versioned_apps/primary.py` does. List the entry points with `git grep -n "set_is_ee_based_on_env_variable()" backend`.
 - `find-loaded-edition` **Find which edition a process loaded.** Search its log for "Enterprise Edition
-  code is loaded".
+  enabled via ENABLE_PAID_ENTERPRISE_EDITION_FEATURES" or "License enforcement is enabled".
 - `test-ce-or-ee` **Run a test as CE or EE.** Importing `onyx.main` or a `versioned_apps` module
   sets the EE flag for the whole test worker.
   `backend/tests/unit/conftest.py:_reset_leaked_ee_state` clears it before each

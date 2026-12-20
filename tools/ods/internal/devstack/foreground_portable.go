@@ -44,6 +44,7 @@ func RunForegroundService(ctx context.Context, target Target, launch *Launch, sl
 	if err != nil {
 		return err
 	}
+	sp.Env = applyEnvDefaults(sp.Env, opts.EnvDefaults)
 	args := opts.Args
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]

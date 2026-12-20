@@ -88,6 +88,7 @@ monitoring:
 
 configMap:
   CODE_MODE_ENABLED: "true"
+  ENABLE_PAID_ENTERPRISE_EDITION_FEATURES: "true"
   # Allow the local API to start without USER_AUTH_SECRET.
   DEV_MODE: "true"
 

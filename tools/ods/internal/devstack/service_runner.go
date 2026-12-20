@@ -24,6 +24,7 @@ type ServiceIO struct {
 type ServiceOptions struct {
 	PreferredPort int
 	Args          []string
+	EnvDefaults   []string
 	IO            ServiceIO
 	BeforeStart   func(context.Context, Spec) error
 	RequireAPI    bool
@@ -226,6 +227,7 @@ func (s *Stack) startSingleService(ctx context.Context, target Target, launch *L
 	if err != nil {
 		return ServiceRecord{}, nil, err
 	}
+	sp.Env = applyEnvDefaults(sp.Env, opts.EnvDefaults)
 	args := opts.Args
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]

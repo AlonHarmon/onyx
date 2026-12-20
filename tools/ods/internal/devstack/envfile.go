@@ -151,6 +151,25 @@ func MergeEnv(base, overrides []string) []string {
 	return merged
 }
 
+// applyEnvDefaults applies defaults to env. Values already set in the shell
+// keep precedence over the defaults; defaults replace values from env files
+// and launch configurations.
+func applyEnvDefaults(env, defaults []string) []string {
+	shellKeys := map[string]struct{}{}
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		shellKeys[key] = struct{}{}
+	}
+	entries := make([]string, 0, len(defaults))
+	for _, entry := range defaults {
+		key, _, _ := strings.Cut(entry, "=")
+		if _, ok := shellKeys[key]; !ok {
+			entries = append(entries, entry)
+		}
+	}
+	return MergeEnv(env, entries)
+}
+
 // EnvValue returns the value of key in env, or "".
 func EnvValue(env []string, key string) string {
 	for i := len(env) - 1; i >= 0; i-- {

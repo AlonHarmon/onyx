@@ -5,7 +5,7 @@ home: https://www.onyx.app/
 sources:
   - "https://github.com/onyx-dot-app/onyx"
 type: application
-version: 0.16.0
+version: 0.16.1
 appVersion: latest
 annotations:
   category: Productivity
@@ -20,6 +20,9 @@ annotations:
     - name: background
       image: docker.io/onyxdotapp/onyx-backend:latest
   artifacthub.io/changes: |
+    - kind: changed
+      description: Local development and CI chart values can enable Enterprise
+        Edition features through ENABLE_PAID_ENTERPRISE_EDITION_FEATURES.
     - kind: changed
       description: global.version defaults to empty, which uses the chart
         appVersion. A default install runs the Onyx release of the chart, not

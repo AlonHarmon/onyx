@@ -70,7 +70,7 @@ def _can_find(text: str, user: DATestUser) -> bool:
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="Permission sync is enterprise only",
 )
 def test_entering_and_leaving_perm_sync_changes_visibility(

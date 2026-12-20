@@ -23,7 +23,8 @@ from tests.integration.tests.integrations.test_integrations_api import (
 )
 
 pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true", reason="EE only"
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
+    reason="EE only",
 )
 URL = f"{API_SERVER_URL}/integrations"
 

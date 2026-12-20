@@ -49,25 +49,29 @@ func TestComposeCommand(t *testing.T) {
 		wantPorts  bool
 	}{
 		{
-			name:       "default profile starts the stack without touching .env",
-			args:       nil,
-			initialEnv: "KEEP=1\n",
-			wantCall:   "compose -p ods-proj -f docker-compose.yml up -d --wait",
-			wantEnv:    map[string]string{"KEEP": "1"},
-			wantTag:    "unset",
+			name:     "default profile starts the stack with EE enabled",
+			args:     nil,
+			wantCall: "compose -p ods-proj -f docker-compose.yml up -d --wait",
+			wantEnv: map[string]string{
+				"ENABLE_PAID_ENTERPRISE_EDITION_FEATURES": "true",
+				"LICENSE_ENFORCEMENT_ENABLED":             "false",
+			},
+			wantTag: "unset",
 		},
 		{
 			name:     "dev profile writes the discovered ports and passes every start flag",
-			args:     []string{"dev", "--wait=false", "--force-recreate", "--infra", "--tag", "edge"},
+			args:     []string{"dev", "--no-ee", "--wait=false", "--force-recreate", "--infra", "--tag", "edge"},
 			wantCall: "compose -p ods-proj -f docker-compose.yml -f docker-compose.dev.yml --profile s3-filestore up -d --force-recreate " + composeInfraServices,
 			wantEnv: map[string]string{
-				"MINIO_REPLICAS":         "0",
-				"S3_ENDPOINT_URL":        "http://object-store:8333",
-				"POSTGRES_HOST_PORT":     "25432",
-				"REDIS_HOST_PORT":        "26379",
-				"OPENSEARCH_HOST_PORT":   "29200",
-				"MODEL_SERVER_HOST_PORT": "29000",
-				"OBJECT_STORE_HOST_PORT": "28333",
+				"ENABLE_PAID_ENTERPRISE_EDITION_FEATURES": "false",
+				"LICENSE_ENFORCEMENT_ENABLED":             "false",
+				"MINIO_REPLICAS":                          "0",
+				"S3_ENDPOINT_URL":                         "http://object-store:8333",
+				"POSTGRES_HOST_PORT":                      "25432",
+				"REDIS_HOST_PORT":                         "26379",
+				"OPENSEARCH_HOST_PORT":                    "29200",
+				"MODEL_SERVER_HOST_PORT":                  "29000",
+				"OBJECT_STORE_HOST_PORT":                  "28333",
 			},
 			wantTag:   "edge",
 			wantPorts: true,
@@ -200,6 +204,7 @@ func TestRunCompose_errors(t *testing.T) {
 		wantDocker bool
 	}{
 		{name: "invalid profile", profile: "prod", wantPrefix: `Invalid profile "prod". Valid profiles: dev, multitenant`},
+		{name: "multitenant without EE", profile: "multitenant", opts: ComposeOptions{NoEE: true}, wantPrefix: "--no-ee cannot be used with the multitenant profile"},
 		{name: "docker compose fails", docker: "exit 2", wantPrefix: "Docker compose failed: exit status 2", wantDocker: true},
 		{name: "start outside a git repo", noRepo: true, wantPrefix: "Failed to find git root: "},
 		{name: "stop outside a git repo", opts: ComposeOptions{Down: true}, noRepo: true, wantPrefix: "Failed to find git root: "},

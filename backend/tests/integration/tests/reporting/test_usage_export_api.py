@@ -48,7 +48,7 @@ def _seed_system_usage() -> LLMUsageRecord:
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="Usage export is an enterprise feature",
 )
 class TestUsageExportAPI:

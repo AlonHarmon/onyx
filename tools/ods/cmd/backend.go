@@ -21,9 +21,16 @@ import (
 
 const devLicenseEnv = "ONYX_DEV_LICENSE"
 
+// BackendOptions holds options shared across backend subcommands.
+type BackendOptions struct {
+	NoEE bool
+}
+
 // NewBackendCommand creates the parent "backend" command with subcommands for
 // running backend services.
 func NewBackendCommand() *cobra.Command {
+	opts := &BackendOptions{}
+
 	cmd := &cobra.Command{
 		Use:   "backend",
 		Short: "Run backend services (api, model-server)",
@@ -32,22 +39,26 @@ func NewBackendCommand() *cobra.Command {
 On first run, copies .vscode/env_template.txt to .vscode/.env if the
 .env file does not already exist.
 
-Paid features need a license in the database. When ONYX_DEV_LICENSE is set, in
-the shell or in .vscode/.env, "backend api" seeds it before the server starts.
-With no license in the database the backend runs as Community Edition.
+Enterprise Edition features are enabled by default for development, with
+license enforcement disabled. Use --no-ee to run as Community Edition.
+
+When ONYX_DEV_LICENSE is set, in the shell or in .vscode/.env, "backend api"
+seeds it before the server starts.
 
 Available subcommands:
   api            Start the FastAPI backend server
   model-server   Start the model server`,
 	}
 
-	cmd.AddCommand(newBackendAPICommand())
-	cmd.AddCommand(newBackendModelServerCommand())
+	cmd.PersistentFlags().BoolVar(&opts.NoEE, "no-ee", false, "Disable Enterprise Edition features (enabled by default)")
+
+	cmd.AddCommand(newBackendAPICommand(opts))
+	cmd.AddCommand(newBackendModelServerCommand(opts))
 
 	return cmd
 }
 
-func newBackendAPICommand() *cobra.Command {
+func newBackendAPICommand(opts *BackendOptions) *cobra.Command {
 	var port string
 
 	cmd := &cobra.Command{
@@ -57,9 +68,10 @@ func newBackendAPICommand() *cobra.Command {
 
 Examples:
   ods backend api
-  ods backend api --port 9090`,
+  ods backend api --port 9090
+  ods backend api --no-ee`,
 		Run: func(cmd *cobra.Command, args []string) {
-			if err := runBackendService("api", port, args...); err != nil {
+			if err := runBackendService("api", port, opts, args...); err != nil {
 				exitBackendService(err)
 			}
 		},
@@ -70,7 +82,7 @@ Examples:
 	return cmd
 }
 
-func newBackendModelServerCommand() *cobra.Command {
+func newBackendModelServerCommand(opts *BackendOptions) *cobra.Command {
 	var port string
 
 	cmd := &cobra.Command{
@@ -81,9 +93,10 @@ func newBackendModelServerCommand() *cobra.Command {
 
 Examples:
   ods backend model-server
-  ods backend model-server --port 9001`,
+  ods backend model-server --port 9001
+  ods backend model-server --no-ee`,
 		Run: func(cmd *cobra.Command, args []string) {
-			if err := runBackendService("model", port, args...); err != nil {
+			if err := runBackendService("model", port, opts, args...); err != nil {
 				exitBackendService(err)
 			}
 		},
@@ -107,7 +120,9 @@ func exitBackendService(err error) {
 	log.Fatal(err)
 }
 
-func runBackendService(name, port string, args ...string) error {
+func runBackendService(
+	name, port string, opts *BackendOptions, args ...string,
+) error {
 	for _, arg := range args {
 		if arg == "--port" || strings.HasPrefix(arg, "--port=") || arg == "-p" {
 			return fatalErrorf("Set the backend port with --port before the -- separator")
@@ -139,8 +154,11 @@ func runBackendService(name, port string, args ...string) error {
 	if err != nil {
 		return fmt.Errorf("load backend launch configuration: %v", err)
 	}
+	if !opts.NoEE {
+		log.Info("Enterprise Edition enabled (use --no-ee to disable)")
+	}
 	options := devstack.ServiceOptions{
-		PreferredPort: preferred, Args: args,
+		PreferredPort: preferred, Args: args, EnvDefaults: eeEnvDefaults(opts.NoEE),
 		BeforeStart: func(ctx context.Context, sp devstack.Spec) error {
 			if err := runInDir(ctx, root, "uv", "sync", "--frozen"); err != nil {
 				if ctx.Err() != nil {
@@ -160,6 +178,21 @@ func runBackendService(name, port string, args ...string) error {
 		return fatalErrorf("Failed to run %s: %w", name, err)
 	}
 	return nil
+}
+
+// eeEnvDefaults returns env entries for EE and license enforcement settings.
+// Shell values take precedence; these replace values from the local env file.
+func eeEnvDefaults(noEE bool) []string {
+	if noEE {
+		return []string{
+			"ENABLE_PAID_ENTERPRISE_EDITION_FEATURES=false",
+			"LICENSE_ENFORCEMENT_ENABLED=false",
+		}
+	}
+	return []string{
+		"ENABLE_PAID_ENTERPRISE_EDITION_FEATURES=true",
+		"LICENSE_ENFORCEMENT_ENABLED=false",
+	}
 }
 
 func prepareAPIService(ctx context.Context, sp devstack.Spec) error {

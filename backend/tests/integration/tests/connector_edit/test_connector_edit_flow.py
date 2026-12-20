@@ -44,7 +44,7 @@ _NOT_FOUND = 404
 _BAD_REQUEST = 400
 _CONFLICT = 409
 _POLL_SECONDS = 3
-_IS_EE = os.environ.get("RUN_EE_TESTS", "").lower() == "true"
+_IS_EE = os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() == "true"
 
 
 def _wait_until(condition: Callable[[], bool], what: str, timeout: float) -> None:

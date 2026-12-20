@@ -400,6 +400,7 @@ class TestDowngradeToCommunity:
             downgrade_to_community(user=MagicMock(), db_session=MagicMock())
 
         assert exc_info.value.error_code == OnyxErrorCode.CONFLICT
+        assert not downgrade_steps.mock_calls
 
     @patch("ee.onyx.server.license.api.MULTI_TENANT", False)
     @patch("ee.onyx.server.license.api.LICENSE_ENFORCEMENT_ENABLED", False)

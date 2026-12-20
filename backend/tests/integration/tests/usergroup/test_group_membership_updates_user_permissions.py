@@ -41,7 +41,7 @@ def _set_members(
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_user_gets_permissions_when_added_to_group(admin_user: DATestUser) -> None:
@@ -82,7 +82,7 @@ def test_user_gets_permissions_when_added_to_group(admin_user: DATestUser) -> No
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_group_permission_change_propagates_to_all_members(
@@ -132,7 +132,7 @@ def test_group_permission_change_propagates_to_all_members(
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_is_group_manager_follows_the_manager_edge(
@@ -156,7 +156,7 @@ def test_is_group_manager_follows_the_manager_edge(
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_is_group_manager_true_when_managing_any_group(
@@ -185,7 +185,7 @@ def test_is_group_manager_true_when_managing_any_group(
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_removing_a_users_last_group_is_rejected(admin_user: DATestUser) -> None:
@@ -224,7 +224,7 @@ def test_removing_a_users_last_group_is_rejected(admin_user: DATestUser) -> None
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_removal_allowed_while_another_group_survives(admin_user: DATestUser) -> None:
@@ -244,7 +244,7 @@ def test_removal_allowed_while_another_group_survives(admin_user: DATestUser) ->
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_deleting_a_users_last_group_is_rejected(admin_user: DATestUser) -> None:

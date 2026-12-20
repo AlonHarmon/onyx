@@ -283,10 +283,8 @@ jobs:
           echo "ONYX_MODEL_SERVER_IMAGE=${BASE_IMAGE_REGISTRY}/onyxdotapp/onyx-model-server:${IMAGE_TAG}" \
             >> "$GITHUB_ENV"
 
-      # LICENSE_ENFORCEMENT_ENABLED already defaults to false; it is set here so
-      # the lane keeps working if that default changes, and so it needs no
-      # license and no AWS credentials.
-      # Test mode registers the mock connector that the pair tests use.
+      # License enforcement is disabled so the lane needs no license and no AWS
+      # credentials. Test mode registers the mock connector that the pair tests use.
       - name: Write compose .env
         working-directory: deployment/docker_compose
         run: |

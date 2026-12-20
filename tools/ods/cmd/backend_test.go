@@ -35,8 +35,11 @@ func devtoolBackendRepo(t *testing.T, template string) (root, uvCalls, uvEnv str
 		t.Fatal(err)
 	}
 	uvEnv = filepath.Join(binDir, "uv.env")
-	uvCalls = devtoolFakeTool(t, binDir, "uv", `printf 'FROM_FILE=%s\nSHELL_WINS=%s\n' "$FROM_FILE" "$SHELL_WINS" > "$0.env"`+"\n")
+	uvCalls = devtoolFakeTool(t, binDir, "uv", `printf 'FROM_FILE=%s\nSHELL_WINS=%s\nEE=%s\nLICENSE=%s\n' `+
+		`"$FROM_FILE" "$SHELL_WINS" "${ENABLE_PAID_ENTERPRISE_EDITION_FEATURES-unset}" "${LICENSE_ENFORCEMENT_ENABLED-unset}" > "$0.env"`+"\n")
 	devtoolUnsetenv(t, devLicenseEnv)
+	devtoolUnsetenv(t, "ENABLE_PAID_ENTERPRISE_EDITION_FEATURES")
+	devtoolUnsetenv(t, "LICENSE_ENFORCEMENT_ENABLED")
 	devtoolUnsetenv(t, "FROM_FILE")
 	return root, uvCalls, uvEnv
 }
@@ -68,13 +71,14 @@ func TestBackendCommand_runsUvicornWithMergedEnv(t *testing.T) {
 		name       string
 		subcommand []string
 		module     string
+		wantEE     string
 	}{
-		{"api", []string{"api"}, "onyx.main:app"},
-		{"model server", []string{"model_server"}, "model_server.main:app"},
+		{"api with EE", []string{"api"}, "onyx.main:app", "EE=true\nLICENSE=false\n"},
+		{"model server without EE", []string{"model_server", "--no-ee"}, "model_server.main:app", "EE=false\nLICENSE=false\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			template := "# comment\nFROM_FILE=\"quoted value\"\nSHELL_WINS=file\n"
+			template := "# comment\nFROM_FILE=\"quoted value\"\nSHELL_WINS=file\nENABLE_PAID_ENTERPRISE_EDITION_FEATURES=False\n"
 			root, uvCalls, uvEnv := devtoolBackendRepo(t, template)
 			t.Setenv("SHELL_WINS", "shell")
 			port := strconv.Itoa(devtoolFreePort(t))
@@ -95,11 +99,31 @@ func TestBackendCommand_runsUvicornWithMergedEnv(t *testing.T) {
 			if got := devtoolReadFile(t, filepath.Join(root, ".vscode", ".env")); got != template {
 				t.Fatalf("expected .env copied from the template, got %q", got)
 			}
-			wantEnv := "FROM_FILE=quoted value\nSHELL_WINS=shell\n"
+			wantEnv := "FROM_FILE=quoted value\nSHELL_WINS=shell\n" + c.wantEE
 			if got := devtoolReadFile(t, uvEnv); got != wantEnv {
 				t.Fatalf("expected env %q, got %q", wantEnv, got)
 			}
 		})
+	}
+}
+
+func TestBackendCommand_keepsShellEEToggle(t *testing.T) {
+	root, _, uvEnv := devtoolBackendRepo(t, "ENABLE_PAID_ENTERPRISE_EDITION_FEATURES=true\n")
+	t.Setenv("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "false")
+	port := strconv.Itoa(devtoolFreePort(t))
+
+	cmd := NewBackendCommand()
+	cmd.SetArgs([]string{"api", "--port", port})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	wantEnv := "FROM_FILE=\nSHELL_WINS=\nEE=false\nLICENSE=false\n"
+	if got := devtoolReadFile(t, uvEnv); got != wantEnv {
+		t.Fatalf("expected env %q, got %q", wantEnv, got)
+	}
+	if got := devtoolReadFile(t, filepath.Join(root, ".vscode", ".env")); got != "ENABLE_PAID_ENTERPRISE_EDITION_FEATURES=true\n" {
+		t.Fatalf("expected .env copied from the template, got %q", got)
 	}
 }
 
@@ -126,7 +150,7 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$ODS_TEST_SERVICE_RESULT"\n' > "$ODS_
 /bin/chmod +x "$ODS_TEST_PYTHON"
 `)
 				port := strconv.Itoa(devtoolFreePort(t))
-				if err := runBackendService(service, port); err != nil {
+				if err := runBackendService(service, port, &BackendOptions{}); err != nil {
 					t.Fatalf("start with %s environment: %v", environment, err)
 				}
 				module := "onyx.main:app"
@@ -170,7 +194,7 @@ func TestBackendCommand_seedsTheDevLicenseBeforeTheAPIOnly(t *testing.T) {
 			}
 			port := strconv.Itoa(devtoolFreePort(t))
 
-			if err := runBackendService(c.service, port); err != nil {
+			if err := runBackendService(c.service, port, &BackendOptions{}); err != nil {
 				t.Fatalf("runBackendService: %v", err)
 			}
 
@@ -210,7 +234,7 @@ func TestRunBackendService_seedOutcomeDecidesTheStart(t *testing.T) {
 			}
 			port := strconv.Itoa(devtoolFreePort(t))
 
-			err := runBackendService("api", port)
+			err := runBackendService("api", port, &BackendOptions{})
 
 			backendDir := filepath.Join(root, "backend")
 			want := []devtoolCall{
@@ -236,7 +260,7 @@ func TestRunBackendService_syncFailurePreventsSeedAndLaunch(t *testing.T) {
 	root, _, _ := devtoolBackendRepo(t, "ONYX_DEV_LICENSE=wanted\n")
 	calls := devtoolFakeTool(t, os.Getenv("PATH"), "uv", "[ \"$1\" = sync ] && exit 9\nexit 10\n")
 
-	err := runBackendService("api", strconv.Itoa(devtoolFreePort(t)))
+	err := runBackendService("api", strconv.Itoa(devtoolFreePort(t)), &BackendOptions{})
 	if err == nil || !strings.Contains(err.Error(), "Failed to sync Python dependencies: uv sync --frozen: exit status 9") {
 		t.Fatalf("sync error=%v", err)
 	}
@@ -255,7 +279,7 @@ func TestRunBackendService_keepsAnExistingEnvFile(t *testing.T) {
 	envFile := filepath.Join(root, ".vscode", ".env")
 	writeFile(t, envFile, "FROM_FILE=edited\n")
 
-	if err := runBackendService("api", strconv.Itoa(devtoolFreePort(t))); err != nil {
+	if err := runBackendService("api", strconv.Itoa(devtoolFreePort(t)), &BackendOptions{}); err != nil {
 		t.Fatalf("runBackendService: %v", err)
 	}
 
@@ -276,7 +300,7 @@ func TestRunBackendService_movesOffABusyPort(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 	busy := ln.Addr().(*net.TCPAddr).Port
 
-	if err := runBackendService("api", strconv.Itoa(busy)); err != nil {
+	if err := runBackendService("api", strconv.Itoa(busy), &BackendOptions{}); err != nil {
 		t.Fatalf("runBackendService: %v", err)
 	}
 
@@ -319,7 +343,7 @@ func TestBackendCommandPublishesThePortAndForwardsArguments(t *testing.T) {
 func TestBackendAPIRequiresTheSelectedDatabase(t *testing.T) {
 	_, calls, _ := devtoolBackendRepo(t, "POSTGRES_HOST=localhost\nPOSTGRES_PORT=5432\n")
 	devtoolFakeTool(t, os.Getenv("PATH"), "docker", "exit 1\n")
-	err := runBackendService("api", strconv.Itoa(devtoolFreePort(t)))
+	err := runBackendService("api", strconv.Itoa(devtoolFreePort(t)), &BackendOptions{})
 	if err == nil || !strings.Contains(err.Error(), "run 'ods stack up' first") {
 		t.Fatalf("missing database error=%v", err)
 	}
@@ -405,7 +429,7 @@ func TestRunBackendService_errors(t *testing.T) {
 				port = strconv.Itoa(devtoolFreePort(t))
 			}
 
-			err := runBackendService("api", port)
+			err := runBackendService("api", port, &BackendOptions{})
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("expected an error containing %q, got %v", c.want, err)
 			}

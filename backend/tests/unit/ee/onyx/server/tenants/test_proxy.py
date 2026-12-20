@@ -220,9 +220,7 @@ class TestGetLicensePayload:
             await get_license_payload(None)
 
         assert exc_info.value.status_code == 401
-            assert "Missing or invalid authorization header" in str(
-                exc_info.value.detail
-            )
+        assert "Missing or invalid authorization header" in str(exc_info.value.detail)
 
     @pytest.mark.asyncio
     async def test_invalid_auth_format(self) -> None:

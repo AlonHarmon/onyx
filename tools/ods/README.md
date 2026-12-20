@@ -102,6 +102,12 @@ container has no published port.
 
 Launch Onyx docker containers using docker compose.
 
+Enterprise Edition features are enabled by default with license enforcement
+disabled. The `multitenant` profile requires Enterprise Edition features, so it
+rejects `--no-ee`. When `ONYX_DEV_LICENSE` is set in the shell, `compose` seeds
+it into the api_server once the stack is healthy, except with `--infra`, with
+`--wait=false`, and for the `multitenant` profile.
+
 ```shell
 ods compose [profile]
 ```
@@ -119,6 +125,7 @@ ods compose [profile]
 | `--wait` | `true` | Wait for services to be healthy before returning |
 | `--force-recreate` | `false` | Force recreate containers even if unchanged |
 | `--tag` | | Set the `IMAGE_TAG` for docker compose (e.g. `edge`, `v2.10.4`) |
+| `--no-ee` | `false` | Disable Enterprise Edition features (enabled by default) |
 
 **Examples:**
 
@@ -128,6 +135,9 @@ ods compose
 
 # Start containers with dev configuration
 ods compose dev
+
+# Start without Enterprise Edition features
+ods compose --no-ee
 
 # Start containers in multi-tenant mode
 ods compose multitenant
@@ -261,12 +271,13 @@ if the `.env` file does not already exist.
 ODS retains terminal control and forwards line input through a pipe.
 Programs that require terminal stdin or direct `/dev/tty` input need a separate launch.
 
-Paid features need a license in the database. When `ONYX_DEV_LICENSE` is set, in
-the shell or in `.vscode/.env`, `backend api` seeds it before the server starts.
-`compose` reads it from the shell only and seeds it into the api_server once the
-stack is healthy, except with `--infra`, with `--wait=false`, and for the
-multitenant profile. With no license in the database Onyx runs as Community
-Edition.
+Enterprise Edition features are enabled by default with license enforcement
+disabled, matching the `compose` command behavior. Use `--no-ee` to disable
+Enterprise Edition features.
+
+When `ONYX_DEV_LICENSE` is set, in the shell or in `.vscode/.env`, `backend api`
+seeds the license before the server starts. By default, no license is needed
+while license enforcement is disabled.
 
 ```shell
 ods backend <subcommand>
@@ -281,6 +292,7 @@ ods backend <subcommand>
 
 | Flag | Default | Description |
 |------|---------|-------------|
+| `--no-ee` | `false` | Disable Enterprise Edition features (enabled by default) |
 | `--port` | Selected project's service port | Override the port to listen on |
 
 Shell environment takes precedence over `.env` file values, so inline overrides
@@ -294,6 +306,9 @@ ods backend api
 
 # Start the API server on a custom port
 ods backend api --port 9090
+
+# Start without Enterprise Edition
+ods backend api --no-ee
 
 # Start the model server
 ods backend model-server

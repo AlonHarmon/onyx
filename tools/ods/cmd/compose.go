@@ -24,6 +24,7 @@ type ComposeOptions struct {
 	Down          bool
 	Wait          bool
 	ForceRecreate bool
+	NoEE          bool
 	Infra         bool
 	// Ports, when set, are the compose host port variables to write instead
 	// of scanning for free ports.
@@ -44,16 +45,17 @@ func NewComposeCommand() *cobra.Command {
 		Long: `Launch Onyx docker containers using docker compose.
 
 By default, this runs docker compose up -d with the standard docker-compose.yml.
-Paid features need a license in the database. When ONYX_DEV_LICENSE is set in
-the shell, it is seeded into the api_server once the stack is healthy. The seed
-is skipped with --infra, with --wait=false, and for the multitenant profile.
+Enterprise Edition features are enabled by default for development, with
+license enforcement disabled. When ONYX_DEV_LICENSE is set in the shell, it is
+seeded into the api_server once the stack is healthy. The seed is skipped with
+--infra, with --wait=false, and for the multitenant profile.
 
 Available profiles:
   dev          Use dev configuration (exposes service ports for development)
   multitenant  Dev configuration plus multi-tenant (Onyx Cloud) mode
 
 Examples:
-  # Start containers with default configuration
+  # Start containers with default configuration (EE enabled)
   ods compose
 
   # Start containers with dev configuration (exposes service ports)
@@ -62,6 +64,10 @@ Examples:
   # Start containers in multi-tenant mode (dev configuration plus the
   # docker-compose.multitenant.yml overlay)
   ods compose multitenant
+
+  # Start containers without Enterprise Edition features (not available with
+  # the multitenant profile, which requires them)
+  ods compose --no-ee
 
   # Stop running containers
   ods compose --down
@@ -95,6 +101,7 @@ Examples:
 	cmd.Flags().BoolVar(&opts.Wait, "wait", true, "Wait for services to be healthy before returning")
 	cmd.Flags().BoolVar(&opts.ForceRecreate, "force-recreate", false, "Force recreate containers even if unchanged")
 	cmd.Flags().StringVar(&opts.Tag, "tag", "", "Set the IMAGE_TAG for docker compose (e.g. edge, v2.10.4)")
+	cmd.Flags().BoolVar(&opts.NoEE, "no-ee", false, "Disable Enterprise Edition features (enabled by default)")
 	cmd.Flags().BoolVar(&opts.Infra, "infra", false, "Start only infrastructure containers (db, cache, search, model servers)")
 
 	return cmd
@@ -103,6 +110,16 @@ Examples:
 func validateProfile(profile string) error {
 	if profile != "" && profile != "dev" && profile != "multitenant" {
 		return fatalErrorf("Invalid profile %q. Valid profiles: dev, multitenant", profile)
+	}
+	return nil
+}
+
+// checkComposeOptions rejects flag combinations the compose files cannot
+// honor. The multitenant overlay pins Enterprise Edition features on because
+// tenant provisioning is EE code, so --no-ee would be silently ignored.
+func checkComposeOptions(profile string, opts *ComposeOptions) error {
+	if profile == "multitenant" && opts.NoEE {
+		return fmt.Errorf("--no-ee cannot be used with the multitenant profile: multi-tenant mode requires Enterprise Edition features")
 	}
 	return nil
 }
@@ -309,8 +326,24 @@ func runComposeTarget(profile string, opts *ComposeOptions, target devstack.Targ
 	if err := validateProfile(profile); err != nil {
 		return err
 	}
+	if err := checkComposeOptions(profile, opts); err != nil {
+		return err
+	}
 
 	if !opts.Down {
+		eeValue := "true"
+		if opts.NoEE {
+			eeValue = "false"
+		}
+		if err := setEnvValue("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", eeValue); err != nil {
+			return err
+		}
+		// ODS disables enforcement for local development. With --no-ee this
+		// also prevents the default-enabled enforcement path from loading EE.
+		if err := setEnvValue("LICENSE_ENFORCEMENT_ENABLED", "false"); err != nil {
+			return err
+		}
+
 		if profile == "dev" || profile == "multitenant" {
 			// Dev runs the object store only; `ods object-store migrate` is
 			// the one command that starts MinIO. The compose files still
@@ -367,6 +400,9 @@ func runComposeTarget(profile string, opts *ComposeOptions, target devstack.Targ
 		action = "Stopping"
 	}
 	log.Infof("%s containers for project %q with %s configuration...", action, projName, profileLabel(profile))
+	if !opts.Down && !opts.NoEE {
+		log.Info("Enterprise Edition features enabled (use --no-ee to disable)")
+	}
 	output := opts.Output
 	if output == nil {
 		output = os.Stdout

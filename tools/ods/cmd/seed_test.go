@@ -35,7 +35,7 @@ func TestSeedChats(t *testing.T) {
 			if got := devtoolCalls(t, calls); !reflect.DeepEqual(got, want) {
 				t.Fatalf("got %q, want %q", got, want)
 			}
-			if got := devtoolReadFile(t, env); got != "FROM_FILE=checkout\nSHELL_WINS=shell\n" {
+			if got := devtoolReadFile(t, env); got != "FROM_FILE=checkout\nSHELL_WINS=shell\nEE=unset\nLICENSE=unset\n" {
 				t.Fatalf("unexpected environment %q", got)
 			}
 		})

@@ -19,7 +19,7 @@ AGENTS_PERMISSION = Permission.ADD_AGENTS.value
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group tests are enterprise only",
 )
 def test_basic_group_pat_toggle(new_admin_user: DATestUser) -> None:

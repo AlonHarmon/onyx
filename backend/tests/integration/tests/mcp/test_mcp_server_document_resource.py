@@ -148,7 +148,7 @@ def test_long_document_is_cut_to_the_size_limit(
 
 
 @pytest.mark.skipif(
-    os.environ.get("RUN_EE_TESTS", "").lower() != "true",
+    os.environ.get("ENABLE_PAID_ENTERPRISE_EDITION_FEATURES", "").lower() != "true",
     reason="User group permissions are Enterprise-only",
 )
 def test_document_resource_respects_acl(

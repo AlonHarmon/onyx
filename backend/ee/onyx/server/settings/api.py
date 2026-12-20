@@ -1,6 +1,5 @@
 """EE Settings API - provides license-aware settings override."""
 
-from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from ee.onyx.configs.app_configs import LICENSE_ENFORCEMENT_ENABLED
@@ -58,9 +57,9 @@ def check_ee_features_enabled() -> bool:
         if metadata and metadata.status != _BLOCKING_STATUS:
             # Has a valid license (GRACE_PERIOD/PAYMENT_REMINDER still allow EE features)
             return True
-    except RedisError as e:
-        logger.warning("Failed to check license for EE features: %s", e)
-        # Fail closed - if Redis is down, other things will break anyway
+    except CACHE_TRANSIENT_ERRORS as e:
+        logger.warning("Failed to check license cache for EE features: %s", e)
+        # Fail closed when the configured cache is unavailable.
         return False
 
     # No license or GATED_ACCESS - no EE features

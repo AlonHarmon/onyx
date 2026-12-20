@@ -220,14 +220,10 @@ class TestLicenseEnforcementMiddleware:
     )
     async def test_disabled_enforcement_allows_all(
         self,
-        middleware_harness: MiddlewareHarness,
+        client: httpx.AsyncClient,
     ) -> None:
         """When enforcement is disabled, all requests pass through."""
-        middleware, call_next = middleware_harness
-        mock_request = MagicMock()
-        mock_request.url.path = "/api/chat"
-
-        response = await middleware(mock_request, call_next)
+        response = await client.get("/api/chat")
         assert response.status_code == 200
 
     @pytest.mark.asyncio
