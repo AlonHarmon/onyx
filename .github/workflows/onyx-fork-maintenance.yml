@@ -1,5 +1,8 @@
 name: Onyx fork maintenance
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/onyx-fork-maintenance.yml']
   schedule:
     - cron: '17 4 * * *'
   workflow_dispatch:
@@ -32,10 +35,10 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch --no-tags https://github.com/onyx-dot-app/onyx.git main
-          if git merge-base --is-ancestor FETCH_HEAD HEAD; then exit 0; fi
           git merge --no-edit FETCH_HEAD
           for f in backend/Dockerfile backend/Dockerfile.model_server web/Dockerfile deployment/docker_compose/docker-compose.yml; do test -s "$f"; done
           grep -Eiq '^FROM .* AS runtime' backend/Dockerfile
+          if [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]]; then echo "Up to date, layout OK"; exit 0; fi
           git push origin HEAD:refs/heads/main
           test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
   build:
