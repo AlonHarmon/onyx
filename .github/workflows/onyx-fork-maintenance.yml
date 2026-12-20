@@ -1,0 +1,74 @@
+name: Onyx fork maintenance
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build local image archives from the selected revision
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: onyx-fork-maintenance
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository == 'AlonHarmon/onyx' && github.ref == 'refs/heads/main' && !inputs.build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Merge upstream and check build layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/onyx-dot-app/onyx.git main
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then exit 0; fi
+          git merge --no-edit FETCH_HEAD
+          for f in backend/Dockerfile backend/Dockerfile.model_server web/Dockerfile deployment/docker_compose/docker-compose.yml; do test -s "$f"; done
+          grep -Eiq '^FROM .* AS runtime' backend/Dockerfile
+          git push origin HEAD:refs/heads/main
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+  build:
+    if: github.repository == 'AlonHarmon/onyx' && github.event_name == 'workflow_dispatch' && inputs.build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, web, model]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and export
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          tag="onyx-$IMAGE:$GITHUB_SHA"
+          case "$IMAGE" in
+            api) docker build --target runtime --build-arg ONYX_COMMIT_SHA="$GITHUB_SHA" -t "$tag" backend ;;
+            web) docker build -t "$tag" web ;;
+            model) docker build -f backend/Dockerfile.model_server -t "$tag" backend ;;
+          esac
+          mkdir out
+          cd out
+          docker save "$tag" | gzip -1 > "$IMAGE.tar.gz"
+          sha256sum "$IMAGE.tar.gz" > "$IMAGE.sha256"
+          sha256sum -c "$IMAGE.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onyx-${{ matrix.image }}-${{ github.sha }}
+          path: out/
+          retention-days: 2
+          compression-level: 0
