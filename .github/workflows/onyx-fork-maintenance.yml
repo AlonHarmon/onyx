@@ -2,13 +2,12 @@ name: Onyx fork maintenance
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/onyx-fork-maintenance.yml']
   schedule:
     - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
       build:
-        description: Build local image archives from the selected revision
+        description: Build and publish images from the current main revision
         type: boolean
         default: false
 permissions:
@@ -21,15 +20,22 @@ jobs:
     if: github.repository == 'AlonHarmon/onyx' && github.ref == 'refs/heads/main' && !inputs.build
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.sync.outputs.changed }}
+      revision: ${{ steps.sync.outputs.revision }}
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
           ref: main
       - name: Merge upstream and check build layout
+        id: sync
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
@@ -38,40 +44,96 @@ jobs:
           git merge --no-edit FETCH_HEAD
           for f in backend/Dockerfile backend/Dockerfile.model_server web/Dockerfile deployment/docker_compose/docker-compose.yml; do test -s "$f"; done
           grep -Eiq '^FROM .* AS runtime' backend/Dockerfile
-          if [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]]; then echo "Up to date, layout OK"; exit 0; fi
-          git push origin HEAD:refs/heads/main
+          revision="$(git rev-parse HEAD)"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          if [[ "$revision" == "$(git rev-parse origin/main)" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Up to date, layout OK"
+            exit 0
+          fi
+          basic_auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $basic_auth" \
+            push origin HEAD:refs/heads/main
           test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
   build:
-    if: github.repository == 'AlonHarmon/onyx' && github.event_name == 'workflow_dispatch' && inputs.build
+    needs: sync
+    if: >-
+      always() &&
+      github.repository == 'AlonHarmon/onyx' &&
+      (
+        (github.event_name == 'push' && needs.sync.result == 'success') ||
+        (needs.sync.result == 'success' && needs.sync.outputs.changed == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.build)
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REVISION: ${{ needs.sync.outputs.revision || github.sha }}
+      REGISTRY: ghcr.io/alonharmon
     strategy:
       fail-fast: false
       matrix:
-        image: [api, web, model]
+        include:
+          - image: api
+            package: onyx-backend
+          - image: web
+            package: onyx-web-server
+          - image: model
+            package: onyx-model-server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build and export
+          ref: ${{ needs.sync.outputs.revision || github.sha }}
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c99871dec2022cc055c062a10cc1a1310835ceb4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build, publish, and export
         env:
           IMAGE: ${{ matrix.image }}
+          PACKAGE: ${{ matrix.package }}
         run: |
           set -euo pipefail
-          tag="onyx-$IMAGE:$GITHUB_SHA"
+          immutable_tag="$REGISTRY/$PACKAGE:sha-$REVISION"
+          moving_tag="$REGISTRY/$PACKAGE:fork-main"
+          commit_date="$(git show -s --format=%cI "$REVISION")"
           case "$IMAGE" in
-            api) docker build --target runtime --build-arg ONYX_COMMIT_SHA="$GITHUB_SHA" -t "$tag" backend ;;
-            web) docker build -t "$tag" web ;;
-            model) docker build -f backend/Dockerfile.model_server -t "$tag" backend ;;
+            api)
+              docker build --target runtime \
+                --build-arg ONYX_VERSION=fork-main \
+                --build-arg ONYX_COMMIT_SHA="$REVISION" \
+                --build-arg ONYX_COMMIT_DATE="$commit_date" \
+                --build-arg ONYX_GIT_REF=main \
+                -t "$immutable_tag" backend
+              ;;
+            web)
+              docker build --build-arg ONYX_VERSION=fork-main \
+                -t "$immutable_tag" web
+              ;;
+            model)
+              docker build -f backend/Dockerfile.model_server \
+                --build-arg ONYX_VERSION=fork-main \
+                -t "$immutable_tag" backend
+              ;;
           esac
+          docker tag "$immutable_tag" "$moving_tag"
+          docker push "$immutable_tag"
+          docker push "$moving_tag"
           mkdir out
           cd out
-          docker save "$tag" | gzip -1 > "$IMAGE.tar.gz"
+          docker save "$immutable_tag" | gzip -1 > "$IMAGE.tar.gz"
           sha256sum "$IMAGE.tar.gz" > "$IMAGE.sha256"
           sha256sum -c "$IMAGE.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # ratchet:actions/upload-artifact@v4
         with:
-          name: onyx-${{ matrix.image }}-${{ github.sha }}
+          name: onyx-${{ matrix.image }}-${{ env.REVISION }}
           path: out/
           retention-days: 2
           compression-level: 0
